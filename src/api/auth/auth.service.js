@@ -14,6 +14,7 @@ import { disconnectUser } from "#server/sockets.js";
 import { userRepository } from "../user/user.repository.js";
 import { sessionRepository } from "./session.repository.js";
 
+const BCRYPT_ROUNDS = 12;
 const { BACKEND_URL, FRONTEND_URL, COOKIE_LONG_EXPIRY } = env;
 
 // Two browser tabs can refresh at the same moment with the same token. The
@@ -25,10 +26,10 @@ export const REFRESH_REUSE_GRACE_MS = 10_000;
 // Sign-in compares the password against this hash when the user does not
 // exist, so an unknown email takes as long as a wrong password and the
 // response time does not reveal which emails are registered. It hashes a
-// random value with signup's cost factor (10). Hashing starts when this
+// random value with signup's cost factor (BCRYPT_ROUNDS). Hashing starts when this
 // module loads and runs in the background, so the first sign-in does not
 // pay for it.
-const timingHash = bcrypt.hash(crypto.randomUUID(), 10);
+const timingHash = bcrypt.hash(crypto.randomUUID(), BCRYPT_ROUNDS);
 
 const sessionEnded = () =>
   createError(401, "Your session has ended. Please sign in again.");
@@ -93,7 +94,7 @@ export const authService = {
     if (existingUser)
       throw createError(400, "A user with this email already exists.");
 
-    const salt = await bcrypt.genSalt(10);
+    const salt = await bcrypt.genSalt(BCRYPT_ROUNDS);
     const hashedPassword = await bcrypt.hash(password, salt);
 
     const newUser = await userRepository.createUser(
@@ -342,7 +343,7 @@ export const authService = {
     )
       throw usedOrStale();
 
-    const salt = await bcrypt.genSalt(10);
+    const salt = await bcrypt.genSalt(BCRYPT_ROUNDS);
     const hashedPassword = await bcrypt.hash(password, salt);
 
     const isUpdated = await userRepository.replacePasswordIfUnchanged(

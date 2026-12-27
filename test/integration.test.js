@@ -939,7 +939,7 @@ test("sign-in takes about as long for an unknown email as for a wrong password",
     lastName: "Check",
     email: "timing@example.com",
     // The cost factor signup uses, so the check takes as long as for real users.
-    password: await bcrypt.hash("password123", 10),
+    password: await bcrypt.hash("password123", BCRYPT_COST),
     isEmailVerified: true,
   });
   const average = async (email) => {
@@ -1094,4 +1094,28 @@ test("signup with a taken username returns 400", async () => {
     await UserModel.exists({ email: "taken-user-2@example.com" }),
     null,
   );
+});
+
+
+test("signup uses bcrypt cost 12", async () => {
+  const email = "cost-check@example.com";
+  await request("/api/v1/auth/signup", {
+    method: "POST",
+    body: { firstName: "Cost", lastName: "Check", email, password: "password123" },
+  });
+  const user = await UserModel.collection.findOne({ email });
+  assert.equal(bcrypt.getRounds(user.password), 12);
+});
+
+test("old cost 10 users can still sign in", async () => {
+  const user = await makeUser("cost-ten@example.com");
+  await UserModel.updateOne(
+    { _id: user._id },
+    { password: await bcrypt.hash("password123", 10) },
+  );
+  const response = await request("/api/v1/auth/signin", {
+    method: "POST",
+    body: { email: user.email, password: "password123" },
+  });
+  assert.equal(response.status, 200);
 });
